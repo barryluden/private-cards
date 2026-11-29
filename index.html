@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Private Cards</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#183a59">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#eef2f6;color:#1a2736;font:16px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 8px 28px rgba(12,30,53,.08)}
+h1{margin:0 0 8px;font-size:28px}
+p{line-height:1.5;color:#4a5a6b}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-weight:650;margin:12px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #b8c2cd;border-radius:10px;background:#fff;color:#162434;font:inherit}
+.canvases{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.canvaswrap{background:#f8fafc;border:1px solid #dde5ee;border-radius:16px;padding:14px}
+.canvaswrap h3{margin:0 0 10px;font-size:16px}
+input[type=color]{height:48px;padding:4px}canvas{display:block;width:100%;height:auto;border-radius:14px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button{font:inherit;font-weight:650;padding:12px 16px;border-radius:10px;border:1px solid #afbccb;background:#fff;color:#162434;cursor:pointer}
+button.primary{background:#183a59;color:#fff;border-color:#183a59}
+small{display:block;margin-top:16px;color:#506070;line-height:1.55}
+#status{min-height:1.4em;margin-top:8px;font-size:14px}
+.hidden{display:none}
+@media (max-width:800px){.grid,.canvases{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Private Cards</h1>
+  <p>Create a personal card record. No account, database, analytics or card-data transmission. For maximum privacy, turn on airplane mode after the app is installed and before entering details.</p><p id="offline" role="status">Checking offline availability…</p><label for="mode">Card layout</label><select id="mode"><option value="single">One side — all details together</option><option value="double">Two sides — front and back</option></select>
+
+  <div class="grid">
+    <div>
+      <label for="bank">Bank / card nickname</label>
+      <input id="bank" autocapitalize="words" autocorrect="off" maxlength="45" autocomplete="off" placeholder="e.g. Bank Leumi - Mom Visa">
+    </div>
+    <div>
+      <label for="network">Card type / label</label>
+      <select id="network">
+        <option value="VISA">VISA</option>
+        <option value="MASTERCARD">MASTERCARD</option>
+        <option value="AMERICAN EXPRESS">AMERICAN EXPRESS</option>
+        <option value="DISCOVER">DISCOVER</option>
+        <option value="OTHER">OTHER</option>
+      </select>
+    </div>
+    <div>
+      <label for="holder">Cardholder name</label>
+      <input id="holder" autocapitalize="words" autocorrect="off" maxlength="50" autocomplete="off" spellcheck="false" placeholder="Name on card">
+    </div>
+    <div>
+      <label for="phone">Customer service phone (optional)</label>
+      <input id="phone" maxlength="24" autocomplete="off" placeholder="e.g. 1-800-123-4567">
+    </div>
+    <div style="grid-column:1/-1">
+      <label for="number">Card number</label>
+      <input id="number" autocorrect="off" autocapitalize="off" inputmode="numeric" maxlength="23" autocomplete="off" spellcheck="false" placeholder="Card number">
+    </div>
+    <div>
+      <label for="expiry">Expiry (MM/YY)</label>
+      <input id="expiry" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="MM/YY">
+    </div>
+    <div>
+      <label for="cvv">Security code / CVV (optional)</label>
+      <input id="cvv" autocorrect="off" autocapitalize="off" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Leave blank if possible">
+    </div>
+    <div>
+      <label for="theme">Card color</label><select id="theme"><option value="#14314d">Navy</option><option value="#374553">Slate</option><option value="#204539">Forest green</option><option value="#5b2130">Burgundy</option><option value="#24272e">Charcoal</option><option value="#ffffff">White</option><option value="#d4af37">Gold</option><option value="#b8c4d0">Silver</option><option value="custom">Custom color</option></select><label for="customColor">Choose custom color</label><input id="customColor" type="color" value="#14314d" disabled>
+    </div>
+    <div>
+      <label for="notes">Small back note (optional)</label>
+      <input id="notes" maxlength="48" autocomplete="off" placeholder="e.g. Mom travel card">
+    </div>
+  </div>
+
+  <div class="canvases">
+    <div class="canvaswrap">
+      <h3 id="frontTitle">Single side</h3>
+      <canvas id="front" width="1050" height="660" aria-label="Front of card"></canvas>
+    </div>
+    <div class="canvaswrap" id="backWrap">
+      <h3>Back</h3>
+      <canvas id="back" width="1050" height="660" aria-label="Back of card"></canvas>
+    </div>
+  </div>
+
+  <canvas id="combined" class="hidden" width="1050" height="1360"></canvas>
+
+  <div class="actions">
+    <button class="primary" id="saveFront" type="button">Save image</button>
+    <button class="primary" id="saveBack" type="button">Save back PNG</button>
+    <button id="saveBoth" type="button">Save combined front+back PNG</button>
+    <button id="clear" type="button">Clear all fields</button>
+  </div>
+  <p id="status" role="status"></p>
+  <small>
+    Security note: for best privacy, avoid storing the CVV unless you truly need it. Delete exported images after importing them into your encrypted vault. The app caches only its own program files for offline use. The app itself does not save entries or exported images. Browser or operating-system snapshots, downloads, Photos and cloud backups may retain copies. If sharing an image fails, save it to Files and import it into your encrypted vault. Avoid saving card images to shared or synced folders.
+  </small>
+</main>
+<script>
+'use strict';
+function capitalizeWords(t){return t.replace(/(^|[\s\-–—/])([\p{L}])/gu,(m,sep,letter)=>sep+letter.toLocaleUpperCase());}
+
+const ids=['mode','bank','network','holder','phone','number','expiry','cvv','theme','notes','customColor'];
+const $=id=>document.getElementById(id);
+const front=$('front'), back=$('back'), combined=$('combined');
+const fx=front.getContext('2d');
+const bx=back.getContext('2d');
+const cx=combined.getContext('2d');
+
+function colorPalette(hex){const rgb=hex.slice(1).match(/../g).map(v=>parseInt(v,16));const linear=rgb.map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)});const lum=.2126*linear[0]+.7152*linear[1]+.0722*linear[2];const dark=lum<.179;const ink=dark?'#ffffff':'#111111';const accent='#'+rgb.map(v=>Math.round(dark?v+(255-v)*.20:v*.78).toString(16).padStart(2,'0')).join('');return [hex,accent,ink,ink];}
+function getTheme(){const preset=$('theme').value;return colorPalette(preset==='custom'?$('customColor').value:preset);}
+function syncColor(){ $('customColor').disabled=$('theme').value!=='custom'; }
+
+function roundedRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function fillRounded(ctx,x,y,w,h,r,color){ctx.save();roundedRect(ctx,x,y,w,h,r);ctx.fillStyle=color;ctx.fill();ctx.restore();}
+function strokeRounded(ctx,x,y,w,h,r,color,width){ctx.save();roundedRect(ctx,x,y,w,h,r);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();ctx.restore();}
+function fitText(ctx,text,max,size,weight='600'){let s=size;do{ctx.font=weight+' '+s+'px system-ui, sans-serif';if(ctx.measureText(text).width<=max||s<=18)break;s-=2;}while(true);return s;}
+function formatCardNumber(raw){const n=(raw||'').replace(/\D/g,'').slice(0,19);if(n.length===15){return n.replace(/^(\d{4})(\d{0,6})(\d{0,5}).*$/,(m,a,b,c)=>[a,b,c].filter(Boolean).join(' '));}return n.match(/.{1,4}/g)?.join(' ')||'';}
+async function saveCanvas(canvas,filename){
+const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob){$('status').textContent='Could not create image.';return;}
+const file=new File([blob],filename,{type:'image/png'});
+if(navigator.canShare && navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});$('status').textContent='Share sheet completed.';return;}catch(e){if(e.name==='AbortError'){ $('status').textContent='Share canceled.';return;}}}
+const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);$('status').textContent='Image export requested. Check Files or Downloads.';}
+
+
+function drawFront(){
+  const [bg,accent,light,ink]=getTheme();
+  fx.clearRect(0,0,front.width,front.height);
+  fillRounded(fx,0,0,1050,660,42,bg);
+  fillRounded(fx,0,0,1050,18,42,accent);
+  fillRounded(fx,735,58,210,84,18,'rgba(255,255,255,.12)');
+  fx.fillStyle=light;
+  fx.font='700 24px system-ui, sans-serif';
+  fx.fillText('PERSONAL CARD RECORD',55,67);
+
+  const bank=$('bank').value || 'Card nickname';
+  fx.fillStyle=ink;
+  fx.font='700 54px system-ui, sans-serif';
+  fitText(fx,bank,620,54,'700');
+  fx.font='700 '+fitText(fx,bank,620,54,'700')+'px system-ui, sans-serif';
+  fx.fillText(bank,55,140);
+
+  fillRounded(fx,58,205,110,80,14,'#d9c28a');
+  fillRounded(fx,72,218,82,54,9,'#ecd7a4');
+  strokeRounded(fx,72,218,82,54,9,'rgba(0,0,0,.12)',2);
+
+  fx.fillStyle=light;
+  fx.font='600 23px system-ui, sans-serif';
+  fx.fillText('CARD NUMBER',55,332);
+  const num=formatCardNumber($('number').value) || '••••  ••••  ••••  ••••';
+  fx.font='500 '+fitText(fx,num,940,60,'500')+'px system-ui, sans-serif';
+  fx.fillStyle=ink;
+  fx.fillText(num,55,401);
+
+  fx.fillStyle=light;
+  fx.font='600 23px system-ui, sans-serif';
+  fx.fillText('CARDHOLDER',55,500);
+  fx.fillText('EXPIRY',760,500);
+
+  fx.fillStyle=ink;
+  const holder=$('holder').value || 'Name on card';
+  fx.font='600 '+fitText(fx,holder,620,42,'600')+'px system-ui, sans-serif';
+  fx.fillText(holder,55,560);
+  fx.font='600 42px system-ui, sans-serif';
+  fx.fillText($('expiry').value || 'MM/YY',760,560);
+
+  fillRounded(fx,745,67,185,64,14,'rgba(255,255,255,.14)');
+  fx.fillStyle=ink;
+  fx.font='700 '+fitText(fx,$('network').value,150,26,'700')+'px system-ui, sans-serif';
+  fx.fillText($('network').value,772,107);
+  if($('mode').value==='single'){
+    fx.clearRect(48,190,955,448);fx.fillStyle=bg;fx.fillRect(48,190,955,448);
+    fx.fillStyle=light;fx.font='600 23px system-ui, sans-serif';fx.fillText('CARD NUMBER',55,245);
+    fx.fillStyle=ink;fx.font='500 '+fitText(fx,num,940,60,'500')+'px system-ui, sans-serif';fx.fillText(num,55,315);
+    fx.fillStyle=light;fx.font='600 23px system-ui, sans-serif';fx.fillText('CARDHOLDER',55,385);
+    fx.fillStyle=ink;fx.font='600 '+fitText(fx,holder,940,42,'600')+'px system-ui, sans-serif';fx.fillText(holder,55,440);
+    fx.fillStyle=light;fx.font='600 23px system-ui, sans-serif';fx.fillText('EXPIRY',55,495);fx.fillText('SECURITY CODE',365,495);fx.fillText('CUSTOMER SERVICE',665,495);
+    fx.fillStyle=ink;fx.font='600 38px system-ui, sans-serif';fx.fillText($('expiry').value||'MM/YY',55,545);fx.fillText($('cvv').value||'—',365,545);
+    fx.font='600 '+fitText(fx,$('phone').value||'—',315,30,'600')+'px system-ui, sans-serif';fx.fillText($('phone').value||'—',665,545);
+    fx.font='500 '+fitText(fx,$('notes').value,940,25,'500')+'px system-ui, sans-serif';fx.fillText($('notes').value,55,605);
+  }
+}
+
+function drawBack(){
+  const [bg,accent,light,ink]=getTheme();
+  bx.clearRect(0,0,back.width,back.height);
+  fillRounded(bx,0,0,1050,660,42,bg);
+  fillRounded(bx,0,0,1050,18,42,accent);
+
+  fillRounded(bx,0,85,1050,105,0,'#121417');
+  bx.fillStyle='rgba(255,255,255,.08)';
+  for(let i=0;i<14;i++){bx.fillRect(i*78,85,32,105);}
+
+  bx.fillStyle=light;
+  bx.font='600 22px system-ui, sans-serif';
+  bx.fillText('SIGNATURE PANEL',58,255);
+  fillRounded(bx,58,273,700,78,12,'#eef2f5');
+  bx.strokeStyle='rgba(0,0,0,.12)'; bx.strokeRect(58,273,700,78);
+  bx.strokeStyle='rgba(0,0,0,.18)'; bx.lineWidth=2;
+  bx.beginPath(); bx.moveTo(85,329); bx.quadraticCurveTo(210,276,350,326); bx.quadraticCurveTo(470,368,635,308); bx.stroke();
+
+  bx.fillStyle=light;
+  bx.font='600 22px system-ui, sans-serif';
+  bx.fillText('SECURITY CODE',790,255);
+  fillRounded(bx,790,273,185,78,12,'#ffffff');
+  bx.fillStyle='#1a2430';
+  bx.font='700 42px system-ui, sans-serif';
+  bx.fillText($('cvv').value || '•••',835,326);
+
+  bx.fillStyle=light;
+  bx.font='600 22px system-ui, sans-serif';
+  bx.fillText('CUSTOMER SERVICE',58,430);
+  bx.fillStyle=ink;
+  bx.font='600 35px system-ui, sans-serif';
+  bx.fillText($('phone').value || 'Phone not entered',58,475);
+
+  bx.fillStyle=light;
+  bx.font='500 22px system-ui, sans-serif';
+  const notes=$('notes').value || 'Personal copy for secure vault';
+  bx.fillText(notes,58,540);
+  const bank=$('bank').value || 'Card nickname';
+  bx.font='700 '+fitText(bx,bank,540,32,'700')+'px system-ui, sans-serif';
+  bx.fillStyle=ink;
+  bx.fillText(bank,58,592);
+
+  fillRounded(bx,745,505,230,82,16,'rgba(255,255,255,.12)');
+  bx.fillStyle=ink;
+  bx.font='700 '+fitText(bx,$('network').value,180,26,'700')+'px system-ui, sans-serif';
+  bx.fillText($('network').value,775,555);
+  bx.fillStyle=light;
+  bx.font='500 17px system-ui, sans-serif';
+  bx.fillText('For personal reference only',775,581);
+}
+
+function drawCombined(){
+  drawFront(); drawBack();
+  cx.clearRect(0,0,combined.width,combined.height);
+  cx.drawImage(front,0,0);
+  cx.drawImage(back,0,700);
+}
+
+function updateFieldFormatting(id){
+  if(id==='bank'||id==='holder') {const el=$(id), start=el.selectionStart,end=el.selectionEnd; const v=capitalizeWords(el.value); if(v!==el.value){el.value=v;el.setSelectionRange(start,end);}}
+  if(id==='number'){
+    const digits=$('number').value.replace(/\D/g,'').slice(0,19);
+    $('number').value=digits.match(/.{1,4}/g)?.join(' ')||'';
+  }
+  if(id==='cvv') $('cvv').value=$('cvv').value.replace(/\D/g,'').slice(0,4);
+  if(id==='expiry'){
+    const digits=$('expiry').value.replace(/\D/g,'').slice(0,4);
+    $('expiry').value=digits.length>2?digits.slice(0,2)+'/'+digits.slice(2):digits;
+  }
+}
+
+function redraw(){syncColor();const two=$('mode').value==='double';$('backWrap').classList.toggle('hidden',!two);$('saveBack').classList.toggle('hidden',!two);$('saveBoth').classList.toggle('hidden',!two);$('frontTitle').textContent=two?'Front':'Single side';$('saveFront').textContent=two?'Save front PNG':'Save image';drawFront();drawBack();$('status').textContent='';}
+for(const id of ids){$(id).addEventListener('input',()=>{updateFieldFormatting(id);redraw();});$(id).addEventListener('change',redraw);}
+$('saveFront').addEventListener('click',()=>{drawFront();saveCanvas(front,$('mode').value==='single'?'private-card.png':'private-card-front.png');});
+$('saveBack').addEventListener('click',()=>{drawBack();saveCanvas(back,'private-card-back.png');});
+$('saveBoth').addEventListener('click',()=>{drawCombined();saveCanvas(combined,'private-card-front-and-back.png');});
+$('clear').addEventListener('click',()=>{for(const id of ids){if($(id).tagName==='SELECT'){ if(id==='mode') continue; else if(id==='network') $(id).value='VISA'; else if(id==='theme') $(id).value='#14314d'; } else { $(id).value=id==='customColor'?'#14314d':''; }} redraw(); cx.clearRect(0,0,combined.width,combined.height); $('status').textContent='Fields cleared.';});
+redraw();
+if('serviceWorker' in navigator && location.protocol==='https:'){
+ navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offline').textContent='Offline files prepared. Test in airplane mode before entering card details.';}).catch(()=>{$('offline').textContent='Offline setup failed. Do not enter card details until you can use it offline.';});
+}else{$('offline').textContent='Offline installation requires HTTPS hosting. This standalone page can also run locally.';}
+window.addEventListener('pagehide',()=>{$('clear').click();});
+</script>
+</body>
+</html>
